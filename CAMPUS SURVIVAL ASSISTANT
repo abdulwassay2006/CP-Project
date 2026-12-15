@@ -1,1 +1,945 @@
 
+/*
+ Campus Survival Assistant
+ Bahria University Lahore | Computer Programming Lab CSL-113 | BS(CS) 1-A
+ Faculty: Mehreen Tariq
+ Muhammad Arslan Hamayoun (03-134262-030)
+ Muhammad Anas (03-134262-029)
+ Abdul Wassay (03-134262-003)
+*/
+#include <iostream>
+#include <fstream>
+#include <ctime>
+using namespace std;
+const int MAX_TASKS = 100, SIZE = 80;
+struct Task {
+    int id, type, day, month, year, priority, status;
+    char title[SIZE], subject[SIZE];
+};
+int goal=60, totalMinutes=0, sessions=0, alarmOn=0, alarmHour=0, alarmMinute=0;
+int nextId=1, planCount=0, planMinutes[100];
+char planSubjects[100][SIZE];
+bool inputEnded=false;
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Count characters.
+int textLength(const char s[]){
+    int n=0;
+    while(s[n]) n++;
+    return n;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Copy text.
+void copyText(char dest[], const char src[]){
+    int i=0;
+    while(src[i] && i<SIZE-1){
+        dest[i]=src[i];
+        i++;
+    }
+    dest[i]='\0';
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Convert ASCII letters to lowercase.
+char lowerChar(char c){
+    if(c>='A' && c<='Z') return c-'A'+'a';
+
+    return c;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Compare text ignoring case.
+bool sameText(const char a[], const char b[]){
+    int i=0;
+    while(a[i] && b[i]){
+        if(lowerChar(a[i])!=lowerChar(b[i])) return false;
+
+        i++;
+    }
+    return a[i]==b[i];
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Detect blank text.
+bool isBlankText(const char s[]){
+    for(int i=0;s[i];i++) if(s[i]!=' ' && s[i]!='\t') return false;
+
+    return true;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Find a case-insensitive substring.
+bool containsText(const char s[], const char key[]){
+    int n=textLength(s), k=textLength(key);
+    for(int i=0;i<=n-k;i++){
+        int j=0;
+        while(j<k && lowerChar(s[i+j])==lowerChar(key[j])) j++;
+        if(j==k) return true;
+
+    }
+    return false;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Read a complete console line safely.
+bool readLine(char s[], int size){
+    if(cin.getline(s,size)) return true;
+
+    if(cin.eof()){
+        inputEnded=true;
+        s[0]='\0';
+        return false;
+
+    }
+    cin.clear();
+    char c;
+    while(cin.get(c) && c!='\n') {
+    }
+    s[0]='\0';
+    return false;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Read nonblank text.
+void readText(const char prompt[], char s[]){
+    do{
+        cout<<prompt;
+
+        if(readLine(s,SIZE) && !isBlankText(s)) return;
+
+        if(!inputEnded) cout<<"Enter nonblank text under 80 characters.\n";
+
+    }while(!inputEnded);
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Read a bounded unsigned decimal integer.
+int readInt(const char prompt[], int low, int high){
+    // Validate each digit before multiplying to avoid integer overflow.
+    char s[SIZE];
+    while(!inputEnded){
+        cout<<prompt;
+
+        if(readLine(s,SIZE)){
+            int value=0;
+            bool valid=s[0]!='\0';
+            for(int i=0;s[i] && valid;i++){
+                if(s[i]<'0' || s[i]>'9') valid=false;
+
+                else if(value>214748364 || (value==214748364 && s[i]>'7')) valid=false;
+                else value=value*10+s[i]-'0';
+            }
+            if(valid && value>=low && value<=high) return value;
+
+        }
+        if(!inputEnded) cout<<"Invalid number. Enter "<<low<<" to "<<high<<".\n";
+
+    }
+    return low;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Ask for confirmation.
+bool confirm(const char prompt[]){
+    char s[SIZE];
+    while(!inputEnded){
+        cout<<prompt<<" (y/n): ";
+
+        if(readLine(s,SIZE)){
+            if(sameText(s,"y")) return true;
+
+            if(sameText(s,"n")) return false;
+
+        }
+    }
+    return false;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Wait for Enter.
+void pauseScreen(){
+    char s[SIZE];
+    if(!inputEnded){
+        cout<<"Press Enter to continue: ";
+
+        readLine(s,SIZE);
+    }
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Check leap years (extra helper).
+bool isLeapYear(int y){
+    return y%400==0 || (y%4==0 && y%100!=0);
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Validate a calendar date (extra helper).
+bool isValidDate(int d,int m,int y){
+    int lengths[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    if(y<1900 || y>9999 || m<1 || m>12 || d<1) return false;
+
+    if(m==2 && isLeapYear(y)) lengths[1]=29;
+
+    return d<=lengths[m-1];
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Convert a date to a day number (extra helper).
+int dateToNumber(int d,int m,int y){
+    // Count full years, leap days and the days in preceding months.
+    int lengths[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    int p=y-1, n=365*p+p/4-p/100+p/400+d;
+    if(isLeapYear(y)) lengths[1]=29;
+
+    for(int i=0;i<m-1;i++) n+=lengths[i];
+
+    return n;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Get today's day number (extra helper).
+int todayNumber(){
+    time_t now=time(0);
+    tm* t=localtime(&now);
+    if(!t) return dateToNumber(1,1,2027);
+
+    return dateToNumber(t->tm_mday,t->tm_mon+1,t->tm_year+1900);
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Calculate days remaining (extra helper).
+int daysLeft(const Task& t){
+    return dateToNumber(t.day,t.month,t.year)-todayNumber();
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Read a valid date (extra helper).
+void readDate(Task& t){
+    do{
+        t.day=readInt("Day: ",1,31);
+        t.month=readInt("Month: ",1,12);
+        t.year=readInt("Year: ",1900,9999);
+        if(isValidDate(t.day,t.month,t.year)) return;
+
+        cout<<"Invalid date. Try again.\n";
+
+    }while(!inputEnded);
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Return task type name.
+const char* typeName(int n){
+    if(n==1) return "Assignment";
+
+    if(n==2) return "Quiz";
+
+    return "Exam";
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Return priority name.
+const char* priorityName(int n){
+    if(n==1) return "Low";
+
+    if(n==2) return "Medium";
+
+    return "High";
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Return status name.
+const char* statusName(int n){
+    return n?"Completed":"Pending";
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Print a separator.
+void printLine(){
+    for(int i=0;i<100;i++) cout<<'-';
+
+    cout<<'\n';
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Print remaining days.
+void printDays(int n){
+    if(n<0) cout<<-n<<" days overdue";
+
+    else cout<<n<<" days left";
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Print a two-digit number.
+void printTwoDigits(int n){
+    if(n<10) cout<<'0';
+
+    cout<<n;
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Arslan Hamayoun - Wait for demo seconds.
+void delaySeconds(int n){
+    time_t start=time(0);
+    while(difftime(time(0),start)<n) {
+    }
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Classify a deadline.
+int deadlineGroup(int n){
+    if(n<0) return 0;
+
+    if(n==0) return 1;
+
+    if(n<=7) return 2;
+
+    return 3;
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Print fixed-width text.
+void printPadded(const char s[],int width){
+    int i=0;
+    while(s[i] && i<width){
+        cout<<s[i];
+
+        i++;
+    }
+    while(i<width){
+        cout<<' ';
+
+        i++;
+    }
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Abdul Wassay - Print fixed-width numbers.
+void printPaddedNumber(int n,int width){
+    cout<<n;
+
+    int digits=1;
+    while(n>=10){
+        n/=10;
+        digits++;
+    }
+    for(int i=digits;i<width;i++) cout<<' ';
+
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Print table headings.
+void printHeader(){
+    printLine();
+    printPadded("ID",12);
+    printPadded("Type",13);
+    printPadded("Title",23);
+    printPadded("Subject",18);
+    printPadded("Date",13);
+    printPadded("Priority",10);
+    cout<<"Status\n";
+
+    printLine();
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Anas - Print a task row.
+void printTaskRow(const Task& t){
+    printPaddedNumber(t.id,12);
+    printPadded(typeName(t.type),13);
+    printPadded(t.title,23);
+    printPadded(t.subject,18);
+    printTwoDigits(t.day);
+    cout<<'/';
+
+    printTwoDigits(t.month);
+    cout<<'/'<<t.year<<"   ";
+
+    printPadded(priorityName(t.priority),10);
+    cout<<statusName(t.status)<<'\n';
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Find a task by ID.
+int findIndexById(Task tasks[],int count,int id){
+    for(int i=0;i<count;i++) if(tasks[i].id==id) return i;
+
+    return -1;
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Add a task.
+void addTask(Task tasks[],int& count,int type=0){
+    if(count==MAX_TASKS || nextId>=2147483647){
+        cout<<"Task limit reached.\n";
+
+        return;
+    }
+    Task t;
+    t.type=type?type:readInt("1 Assignment, 2 Quiz, 3 Exam: ",1,3);
+    readText("Title: ",t.title);
+    readText("Subject: ",t.subject);
+    readDate(t);
+    t.priority=readInt("Priority (1 Low, 2 Medium, 3 High): ",1,3);
+    if(inputEnded) return;
+
+    t.id=nextId++;
+    t.status=0;
+    tasks[count++]=t;
+    cout<<"Task added. ID: "<<t.id<<'\n';
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - View all tasks.
+void viewTasks(Task tasks[],int count){
+    if(!count){
+        cout<<"No tasks.\n";
+
+        return;
+    }
+    printHeader();
+    for(int i=0;i<count;i++) printTaskRow(tasks[i]);
+
+    printLine();
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Update a task.
+void updateTask(Task tasks[],int count){
+    if(!count){
+        cout<<"No tasks.\n";
+
+        return;
+    }
+    int i=findIndexById(tasks,count,readInt("Task ID: ",1,2147483647));
+    if(i<0){
+        cout<<"Task not found.\n";
+
+        return;
+    }
+    Task t=tasks[i];
+    int choice=readInt("1 Title, 2 Deadline, 3 Priority, 4 Status, 0 Cancel: ",0,4);
+    switch(choice){
+        case 1: readText("New title: ",t.title);
+
+        break;
+        case 2: readDate(t);
+
+        break;
+        case 3: t.priority=readInt("Priority (1-3): ",1,3);
+
+        break;
+        case 4: t.status=readInt("0 Pending, 1 Completed: ",0,1);
+
+        break;
+        default: return;
+    }
+    if(!inputEnded){
+        tasks[i]=t;
+        cout<<"Task updated.\n";
+
+    }
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Abdul Wassay - Delete a confirmed task.
+void deleteTask(Task tasks[],int& count){
+    if(!count){
+        cout<<"No tasks.\n";
+
+        return;
+    }
+    int i=findIndexById(tasks,count,readInt("Task ID: ",1,2147483647));
+    if(i<0){
+        cout<<"Task not found.\n";
+
+        return;
+    }
+    if(confirm("Delete task?")){
+        for(int j=i;j<count-1;j++) tasks[j]=tasks[j+1];
+
+        count--;
+        cout<<"Task deleted.\n";
+
+    }
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Abdul Wassay - Search titles and subjects.
+void searchTask(Task tasks[],int count){
+    char key[SIZE];
+    readText("Keyword: ",key);
+    if(inputEnded) return;
+
+    bool found=false;
+    for(int i=0;i<count;i++) if(containsText(tasks[i].title,key)||containsText(tasks[i].subject,key)){
+        if(!found) printHeader();
+
+        printTaskRow(tasks[i]);
+        found=true;
+    }
+    if(!found) cout<<"No matching tasks.\n";
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Save tasks to disk.
+void saveData(Task tasks[],int count){
+    ofstream f("tasks.txt");
+    f<<count<<'\n';
+    for(int i=0;i<count;i++){
+        Task t=tasks[i];
+        f<<t.id<<' '<<t.type<<' '<<t.day<<' '<<t.month<<' '<<t.year<<' '<<t.priority<<' '<<t.status<<'\n';
+        f<<t.title<<'\n'<<t.subject<<'\n';
+    }
+    f.close();
+    if(!f) cout<<"Could not save tasks.\n";
+
+    else cout<<"Tasks saved.\n";
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Abdul Wassay - Load and validate task records.
+void loadData(Task tasks[],int& count){
+    // Only accept the complete file after all records have passed validation.
+    ifstream f("tasks.txt");
+    int n=0, largest=0;
+    char rest[SIZE];
+    bool ok=bool(f>>n) && n>=0 && n<=MAX_TASKS;
+    if(ok) ok=bool(f.getline(rest,SIZE)) && isBlankText(rest);
+
+    for(int i=0;i<n && ok;i++){
+        Task t;
+        ok=bool(f>>t.id>>t.type>>t.day>>t.month>>t.year>>t.priority>>t.status);
+        if(!ok) break;
+
+        ok=bool(f.getline(rest,SIZE)) && isBlankText(rest);
+        if(ok) ok=bool(f.getline(t.title,SIZE)) && bool(f.getline(t.subject,SIZE));
+
+        if(!ok) break;
+
+        ok=t.id>0 && t.id<2147483647 && t.type>=1 && t.type<=3 && t.priority>=1 && t.priority<=3 && t.status>=0 && t.status<=1;
+        ok=ok && isValidDate(t.day,t.month,t.year) && !isBlankText(t.title) && !isBlankText(t.subject) && findIndexById(tasks,i,t.id)<0;
+        if(ok){
+            tasks[i]=t;
+            if(t.id>largest) largest=t.id;
+
+        }
+    }
+    char extra;
+    if(ok && f>>extra) ok=false;
+
+    if(ok){
+        count=n;
+        nextId=largest+1;
+        cout<<"Tasks loaded.\n";
+
+    }
+    else {
+        count=0;
+        nextId=1;
+        cout<<"No valid task file. Starting empty.\n";
+
+    }
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Arslan Hamayoun - Save study and alarm settings.
+void saveSettings(){
+    ofstream f("settings.txt");
+    f<<goal<<' '<<totalMinutes<<' '<<sessions<<' '<<alarmOn<<' '<<alarmHour<<' '<<alarmMinute<<'\n';
+    f.close();
+    if(!f) cout<<"Could not save settings.\n";
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Load validated settings.
+void loadSettings(){
+    // Keep the initial defaults if any saved setting is invalid.
+    ifstream f("settings.txt");
+    int g,m,s,a,h,k;
+    char extra;
+    if(f>>g>>m>>s>>a>>h>>k && g>=1 && g<=1440 && m>=0 && s>=0 && a>=0 && a<=1 && h>=0 && h<=23 && k>=0 && k<=59 && !(f>>extra)){
+        goal=g;
+        totalMinutes=m;
+        sessions=s;
+        alarmOn=a;
+        alarmHour=h;
+        alarmMinute=k;
+    }else cout<<"No valid settings file. Using defaults.\n";
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Show pending deadlines by group.
+void showDeadlines(Task tasks[],int count){
+    const char* names[]={
+        "Overdue","Today","This Week","Later"
+    };
+    for(int g=0;g<4;g++){
+        cout<<"\n"<<names[g]<<":\n";
+
+        for(int i=0;i<count;i++) if(!tasks[i].status && deadlineGroup(daysLeft(tasks[i]))==g){
+            cout<<tasks[i].title<<": ";
+
+            printDays(daysLeft(tasks[i]));
+            cout<<'\n';
+
+        }
+    }
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Show exam countdowns.
+void showExamCountdown(Task tasks[],int count){
+    for(int i=0;i<count;i++) if(tasks[i].type==3 && !tasks[i].status){
+        cout<<tasks[i].title<<": ";
+
+        printDays(daysLeft(tasks[i]));
+        cout<<'\n';
+
+    }
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Abdul Wassay - Find the most urgent pending task not excluded.
+int findMostUrgent(Task tasks[],int count,int excluded[],int used){
+    // Skip completed tasks and indices already selected for the top three.
+    int best=-1;
+    for(int i=0;i<count;i++){
+        bool skip=tasks[i].status;
+        for(int j=0;j<used;j++) if(excluded[j]==i) skip=true;
+
+        if(skip) continue;
+
+        if(best<0 || daysLeft(tasks[i])<daysLeft(tasks[best]) || (daysLeft(tasks[i])==daysLeft(tasks[best]) && tasks[i].priority>tasks[best].priority)) best=i;
+
+    }
+    return best;
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Abdul Wassay - Display the three most urgent tasks.
+void showTop3(Task tasks[],int count){
+    int chosen[3];
+    for(int i=0;i<3;i++){
+        int best=findMostUrgent(tasks,count,chosen,i);
+        if(best<0){
+            if(i==0) cout<<"No pending tasks.\n";
+
+            break;
+        }
+        chosen[i]=best;
+        cout<<i+1<<". "<<tasks[best].title<<" - ";
+
+        printDays(daysLeft(tasks[best]));
+        cout<<'\n';
+
+    }
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Abdul Wassay - Give advice about urgent work.
+void smartAdvice(Task tasks[],int count){
+    int excluded[1], overdue=0;
+    int best=findMostUrgent(tasks,count,excluded,0);
+    for(int i=0;i<count;i++) if(!tasks[i].status && daysLeft(tasks[i])<0) overdue++;
+
+    cout<<"Overdue tasks: "<<overdue<<'\n';
+
+    if(best<0) cout<<"You are caught up!\n";
+
+    else cout<<"Work on "<<tasks[best].title<<" first. Break it into small steps.\n";
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Show upcoming task and daily study alarms.
+void showAlarms(Task tasks[],int count){
+    // The daily alarm is checked when the alarm screen is opened.
+    for(int i=0;i<count;i++) if(!tasks[i].status && daysLeft(tasks[i])>=0 && daysLeft(tasks[i])<=2){
+        cout<<"ALARM: "<<tasks[i].title<<" - ";
+
+        printDays(daysLeft(tasks[i]));
+        cout<<'\n';
+
+    }
+    if(alarmOn){
+        cout<<"Daily alarm: ";
+
+        printTwoDigits(alarmHour);
+        cout<<':';
+
+        printTwoDigits(alarmMinute);
+        cout<<'\n';
+
+        time_t now=time(0);
+        tm* t=localtime(&now);
+        if(t && t->tm_hour==alarmHour && t->tm_min==alarmMinute) cout<<"Study alarm!\a\n";
+
+    }else cout<<"Daily alarm is off.\n";
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Anas - Run a demo study session.
+void studyFocus(){
+    // The demonstration uses one real second per simulated minute.
+    int n=readInt("Study minutes (1-120): ",1,120);
+    if(inputEnded) return;
+
+    if(totalMinutes>2147483647-n || sessions==2147483647){
+        cout<<"Study counter limit reached.\n";
+
+        return;
+    }
+    for(int i=n;i>0;i--){
+        cout<<i<<" minute(s) remaining\n"<<flush;
+
+        delaySeconds(1);
+    }
+    totalMinutes+=n;
+    sessions++;
+    saveSettings();
+    cout<<"Session complete!\a\n";
+
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Arslan Hamayoun - Run the alarm menu.
+void alarmCenter(Task tasks[],int count){
+    int c;
+    do{
+        c=readInt("\n1 Show alarms, 2 Set daily alarm, 3 Turn off, 4 Test, 0 Back: ",0,4);
+        switch(c){
+            case 1: showAlarms(tasks,count);
+
+            break;
+            case 2: {
+                int h=readInt("Hour (0-23): ",0,23), m=readInt("Minute (0-59): ",0,59);
+                if(!inputEnded){
+                    alarmHour=h;
+                    alarmMinute=m;
+                    alarmOn=1;
+                    saveSettings();
+                } break;
+            }
+            case 3: alarmOn=0;
+
+            saveSettings();
+            break;
+            case 4: cout<<"Testing in 2 seconds...\n"<<flush;
+
+            delaySeconds(2);
+            cout<<"ALARM!\a\n";
+
+            break;
+        }
+    }while(c && !inputEnded);
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Arslan Hamayoun - Run the quiz and exam menu.
+void quizExamMenu(Task tasks[],int& count){
+    int c;
+    do{
+        c=readInt("\n1 Exam countdown, 2 List quizzes/exams, 3 Add quiz/exam, 0 Back: ",0,3);
+        if(c==1) showExamCountdown(tasks,count);
+
+        if(c==2){
+            printHeader();
+            for(int i=0;i<count;i++) if(tasks[i].type!=1) printTaskRow(tasks[i]);
+
+        }
+        if(c==3){
+            int type=readInt("2 Quiz, 3 Exam: ",2,3);
+            if(!inputEnded) addTask(tasks,count,type);
+
+        }
+    }while(c && !inputEnded);
+}
+
+// Week 2 - Features & File Handling.
+// Working on: Muhammad Arslan Hamayoun - Manage today's in-memory study plan.
+void dailyPlanMenu(){
+    // Plan items are temporary; the daily goal is saved in settings.
+    int c;
+    do{
+        c=readInt("\n1 Add plan item, 2 View plan, 3 Clear plan, 4 Set goal, 0 Back: ",0,4);
+        if(c==1){
+            if(planCount==100) cout<<"Plan is full.\n";
+
+            else {
+                readText("Subject: ",planSubjects[planCount]);
+                planMinutes[planCount]=readInt("Minutes: ",1,1440);
+                if(!inputEnded) planCount++;
+
+            }
+        }
+        if(c==2){
+            int sum=0;
+            for(int i=0;i<planCount;i++){
+                cout<<planSubjects[i]<<": "<<planMinutes[i]<<" min\n";
+
+                sum+=planMinutes[i];
+            } cout<<"Planned: "<<sum<<" / "<<goal<<" minutes\n";
+        }
+        if(c==3 && confirm("Clear plan?")) planCount=0;
+
+        if(c==4){
+            int g=readInt("Daily goal in minutes: ",1,1440);
+            if(!inputEnded){
+                goal=g;
+                saveSettings();
+            }
+        }
+    }while(c && !inputEnded);
+}
+
+// Week 3 - Integration & Final Delivery.
+// Working on: Muhammad Arslan Hamayoun - Show completed tasks.
+void showCompleted(Task tasks[],int count){
+    printHeader();
+    for(int i=0;i<count;i++) if(tasks[i].status) printTaskRow(tasks[i]);
+
+}
+
+// Week 3 - Integration & Final Delivery.
+// Working on: Muhammad Arslan Hamayoun - Print a motivational message.
+void showMotivation(int percent){
+    if(percent==100) cout<<"Great work! Keep going.\n";
+
+    else cout<<"Small steps every day make progress.\n";
+}
+
+// Week 3 - Integration & Final Delivery.
+// Working on: Muhammad Arslan Hamayoun - Show progress level and workload stress.
+void showLevelAndStress(int percent,int overdue){
+    cout<<"Level: "<<(percent>=80?"Advanced":percent>=40?"Building":"Starter")<<'\n';
+
+    cout<<"Workload stress indicator: "<<(overdue>=3?"High":overdue?"Moderate":"Low")<<'\n';
+
+}
+
+// Week 3 - Integration & Final Delivery.
+// Working on: Muhammad Arslan Hamayoun - Show performance totals.
+void showPerformance(Task tasks[],int count){
+    int done=0, overdue=0;
+    for(int i=0;i<count;i++){
+        if(tasks[i].status) done++;
+
+        else if(daysLeft(tasks[i])<0) overdue++;
+    }
+    int percent=count?done*100/count:0;
+    cout<<"Total: "<<count<<" Completed: "<<done<<" Pending: "<<count-done<<" Overdue: "<<overdue<<'\n';
+
+    cout<<"Completion: "<<percent<<"%\nStudy minutes: "<<totalMinutes<<" Sessions: "<<sessions<<'\n';
+
+    showMotivation(percent);
+    showLevelAndStress(percent,overdue);
+    showCompleted(tasks,count);
+}
+
+// Week 1 - Core Setup & UI.
+// Working on: Muhammad Arslan Hamayoun - Display main menu options.
+void displayMenu(){
+    cout<<"\nCAMPUS SURVIVAL ASSISTANT\n"
+    <<"1 Add task\n2 View tasks\n3 Update task\n4 Delete task\n5 Search task\n"
+    <<"6 Deadlines\n7 Quiz/Exam menu\n8 Top 3\n9 Smart advice\n10 Alarm center\n"
+    <<"11 Study timer\n12 Daily study plan\n13 Progress summary\n14 Save data\n0 Save and exit\n";
+}
+
+// Week 3 - Integration & Final Delivery.
+// Working on: Muhammad Arslan Hamayoun - Run the main menu loop.
+void runMainMenu(Task tasks[],int& count){
+    // Each menu choice calls a separate feature function.
+    int c;
+    do{
+        displayMenu();
+        c=readInt("Choice: ",0,14);
+        switch(c){
+            case 1: addTask(tasks,count);
+
+            break;
+            case 2: viewTasks(tasks,count);
+
+            break;
+            case 3: updateTask(tasks,count);
+
+            break;
+            case 4: deleteTask(tasks,count);
+
+            break;
+            case 5: searchTask(tasks,count);
+
+            break;
+            case 6: showDeadlines(tasks,count);
+
+            break;
+            case 7: quizExamMenu(tasks,count);
+
+            break;
+            case 8: showTop3(tasks,count);
+
+            break;
+            case 9: smartAdvice(tasks,count);
+
+            break;
+            case 10: alarmCenter(tasks,count);
+
+            break;
+            case 11: studyFocus();
+
+            break;
+            case 12: dailyPlanMenu();
+
+            break;
+            case 13: showPerformance(tasks,count);
+
+            break;
+            case 14: saveData(tasks,count);
+
+            saveSettings();
+            break;
+        }
+    }while(c && !inputEnded);
+}
+
+// Week 3 - Integration & Final Delivery.
+// Working on: Abdul Wassay - Allocate, load, run, save and release tasks.
+int main(){
+    // The task array belongs to main and is released before exit.
+    Task* tasks = new Task[MAX_TASKS];
+    int count=0;
+    loadData(tasks,count);
+    loadSettings();
+    runMainMenu(tasks,count);
+    saveData(tasks,count);
+    saveSettings();
+    delete[] tasks;
+    cout<<"Goodbye!\n";
+
+    return 0;
+
+}

@@ -1,11 +1,11 @@
 
 /*
  Campus Survival Assistant
- Bahria University Lahore | Computer Programming Lab CSL-113 | BS(CS) 1-A
+ Bahria University Lahore | Computer Programming Lab CSL-113 | BS(CS) 1-A      
  Faculty: Mehreen Tariq
- Muhammad Arslan Hamayoun (03-134262-030)
- Muhammad Anas (03-134262-029)
- Abdul Wassay (03-134262-003)
+  Muhammad Arslan Hamayoun (03-134262-030)
+  Muhammad Anas (03-134262-029)
+  Abdul Wassay (03-134262-003)
 */
 #include <iostream>
 #include <fstream>
